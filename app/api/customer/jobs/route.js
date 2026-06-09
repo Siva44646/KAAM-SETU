@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { initDb } from '@/lib/db';
+import { initDb, Job, Bid } from '@/lib/db';
 import jwt from 'jsonwebtoken';
 import { cookies } from 'next/headers';
 
@@ -17,24 +17,29 @@ export async function GET() {
     const user = await getUserFromRequest();
     if (!user || user.role !== 'customer') return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const db = await initDb();
-    const jobs = await db.all('SELECT * FROM jobs WHERE customer_id = ? ORDER BY created_at DESC', [user.userId]);
+    await initDb();
+    const jobs = await Job.find({ customer_id: user.userId }).sort({ created_at: -1 }).lean();
     
     // Attach bids to each job
     for (let job of jobs) {
-      const bids = await db.all(`
-        SELECT bids.*, users.name as worker_name, users.phone as worker_phone
-        FROM bids 
-        JOIN users ON bids.worker_id = users.id 
-        WHERE bids.job_id = ?
-      `, [job.id]);
+      job.id = job._id.toString(); // Frontend uses job.id
+      const bids = await Bid.find({ job_id: job._id }).populate('worker_id', 'name phone').lean();
       
       // If job is assigned, hide phones of rejected bidders, only show assigned worker's phone
       job.bids = bids.map(b => {
-        if (job.status !== 'assigned' || job.assigned_worker_id !== b.worker_id) {
-          b.worker_phone = 'Hidden until accepted';
+        let worker_phone = b.worker_id?.phone || '';
+        if (job.status !== 'assigned' || String(job.assigned_worker_id) !== String(b.worker_id?._id)) {
+          worker_phone = 'Hidden until accepted';
         }
-        return b;
+        return {
+          id: b._id.toString(),
+          worker_id: b.worker_id?._id?.toString(),
+          worker_name: b.worker_id?.name || 'Unknown',
+          worker_phone: worker_phone,
+          price: b.price,
+          status: b.status,
+          created_at: b.created_at
+        };
       });
     }
 
@@ -56,13 +61,13 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const db = await initDb();
-    const result = await db.run(
-      'INSERT INTO jobs (customer_id, category, details, location_name, lat, lng, status) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [user.userId, category, details, location_name, lat, lng, 'open']
-    );
+    await initDb();
+    const result = await Job.create({
+      customer_id: user.userId,
+      category, details, location_name, lat, lng, status: 'open'
+    });
 
-    return NextResponse.json({ success: true, jobId: result.lastID });
+    return NextResponse.json({ success: true, jobId: result._id.toString() });
   } catch (error) {
     console.error('Error posting job:', error);
     return NextResponse.json({ error: error.message || 'Internal server error' }, { status: 500 });

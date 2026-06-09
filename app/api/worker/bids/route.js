@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { initDb } from '@/lib/db';
+import { initDb, Job, Bid } from '@/lib/db';
 import jwt from 'jsonwebtoken';
 import { cookies } from 'next/headers';
 
@@ -23,21 +23,20 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const db = await initDb();
+    await initDb();
     
     // Ensure job is still open
-    const job = await db.get('SELECT status FROM jobs WHERE id = ?', [job_id]);
+    const job = await Job.findById(job_id).select('status');
     if (!job || job.status !== 'open') {
       return NextResponse.json({ error: 'Job is no longer open for bids' }, { status: 400 });
     }
 
     // Insert bid
-    const result = await db.run(
-      'INSERT INTO bids (job_id, worker_id, price, status) VALUES (?, ?, ?, ?)',
-      [job_id, user.userId, price, 'pending']
-    );
+    const result = await Bid.create({
+      job_id, worker_id: user.userId, price, status: 'pending'
+    });
 
-    return NextResponse.json({ success: true, bidId: result.lastID });
+    return NextResponse.json({ success: true, bidId: result._id.toString() });
   } catch (error) {
     console.error('Error placing bid:', error);
     return NextResponse.json({ error: error.message || 'Internal server error' }, { status: 500 });

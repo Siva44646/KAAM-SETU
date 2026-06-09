@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { initDb } from '@/lib/db';
+import { initDb, User } from '@/lib/db';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { cookies } from 'next/headers';
@@ -14,9 +14,9 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const db = await initDb();
+    await initDb();
     
-    const user = await db.get('SELECT * FROM users WHERE email = ?', [email]);
+    const user = await User.findOne({ email });
     if (!user) {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
@@ -26,7 +26,7 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
 
-    const token = jwt.sign({ userId: user.id, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
+    const token = jwt.sign({ userId: user._id.toString(), role: user.role }, JWT_SECRET, { expiresIn: '7d' });
 
     const cookieStore = await cookies();
     cookieStore.set('token', token, {
@@ -37,7 +37,7 @@ export async function POST(req) {
       maxAge: 7 * 24 * 60 * 60
     });
 
-    return NextResponse.json({ success: true, user: { id: user.id, name: user.name, email: user.email, role: user.role } });
+    return NextResponse.json({ success: true, user: { id: user._id.toString(), name: user.name, email: user.email, role: user.role } });
   } catch (error) {
     console.error('Login error:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

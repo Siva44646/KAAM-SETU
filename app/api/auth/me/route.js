@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { initDb } from '@/lib/db';
+import { initDb, User } from '@/lib/db';
 import jwt from 'jsonwebtoken';
 import { cookies } from 'next/headers';
 
@@ -15,15 +15,15 @@ export async function GET(req) {
     }
 
     const decoded = jwt.verify(token, JWT_SECRET);
-    const db = await initDb();
+    await initDb();
     
-    const user = await db.get('SELECT id, name, email, role FROM users WHERE id = ?', [decoded.userId]);
+    const user = await User.findById(decoded.userId).select('name email role');
     
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    return NextResponse.json({ user });
+    return NextResponse.json({ user: { id: user._id.toString(), name: user.name, email: user.email, role: user.role } });
   } catch (error) {
     console.error('Auth check error:', error);
     return NextResponse.json({ error: 'Invalid token' }, { status: 401 });

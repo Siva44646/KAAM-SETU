@@ -22,6 +22,11 @@ export default function WorkerRadar() {
   const [selectedJob, setSelectedJob] = useState(null);
   const [bidPrice, setBidPrice] = useState('');
   const [bidError, setBidError] = useState('');
+  
+  // For Search
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
 
   useEffect(() => {
     // Dynamically import Leaflet on client-side only to fix SSR icon issues
@@ -40,10 +45,31 @@ export default function WorkerRadar() {
 
   const getGPS = () => {
     if (navigator.geolocation) {
+      setSearchError('');
       navigator.geolocation.getCurrentPosition(
         (pos) => setMyLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-        (err) => console.log("GPS not available or denied.")
+        (err) => setSearchError("GPS not available or denied. Use search instead.")
       );
+    }
+  };
+
+  const searchLocation = async () => {
+    if (!searchQuery) return;
+    setIsSearching(true);
+    setSearchError('');
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchQuery)}`);
+      const data = await res.json();
+      if (data && data.length > 0) {
+        const { lat, lon } = data[0];
+        setMyLocation({ lat: parseFloat(lat), lng: parseFloat(lon) });
+      } else {
+        setSearchError("Location not found.");
+      }
+    } catch (e) {
+      setSearchError("Search failed.");
+    } finally {
+      setIsSearching(false);
     }
   };
 
@@ -115,6 +141,30 @@ export default function WorkerRadar() {
           <h2 style={{ margin: 0, fontSize: '1.5rem', color: '#FFC107' }}>Radar</h2>
           <button onClick={getGPS} className="btn btn-outline" style={{ padding: '4px 8px', fontSize: '0.75rem', borderColor: '#333', color: '#888' }}>📍 Refresh GPS</button>
         </div>
+
+        {/* Worker Map Search Feature */}
+        <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
+          <input 
+            type="text" 
+            className="form-input" 
+            placeholder="Search your area manually..." 
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); searchLocation(); } }}
+            style={{ flex: 1, padding: '8px', fontSize: '0.9rem', backgroundColor: '#333', color: 'white', border: 'none' }}
+          />
+          <button 
+            type="button" 
+            className="btn btn-primary" 
+            onClick={searchLocation} 
+            disabled={isSearching}
+            style={{ padding: '8px 12px', fontSize: '0.9rem', backgroundColor: '#FFC107', color: 'black', border: 'none' }}
+          >
+            {isSearching ? '...' : '🔍 Search'}
+          </button>
+        </div>
+        
+        {searchError && <p style={{ color: '#ef4444', fontSize: '0.8rem', margin: '0 0 10px 0', textAlign: 'center' }}>⚠️ {searchError}</p>}
         
         <div style={{ display: 'flex', backgroundColor: '#333', borderRadius: '8px', padding: '4px', marginBottom: '10px' }}>
           <button 
@@ -214,7 +264,7 @@ export default function WorkerRadar() {
 
         {/* Bid Modal */}
         {selectedJob && (
-          <div style={{ position: 'absolute', bottom: 0, left: 0, width: '100%', padding: '20px', backgroundColor: 'white', borderTopRightRadius: '24px', borderTopLeftRadius: '24px', boxShadow: '0 -4px 20px rgba(0,0,0,0.15)', zIndex: 1000 }}>
+          <div style={{ position: 'absolute', bottom: 0, left: 0, width: '100%', padding: '20px', paddingBottom: 'env(safe-area-inset-bottom, 20px)', backgroundColor: 'white', borderTopRightRadius: '24px', borderTopLeftRadius: '24px', boxShadow: '0 -4px 20px rgba(0,0,0,0.15)', zIndex: 10000 }}>
             <div className="flex justify-between items-center" style={{ marginBottom: '15px' }}>
               <h3 style={{ margin: 0, color: 'var(--primary)' }}>Bid for {selectedJob.category}</h3>
               <button onClick={() => { setSelectedJob(null); setBidError(''); }} style={{ background: 'none', border: 'none', fontSize: '1.2rem', cursor: 'pointer', color: 'var(--secondary)' }}>✕</button>
@@ -244,8 +294,8 @@ export default function WorkerRadar() {
           <span>Radar</span>
         </Link>
         <Link href="/worker/active" className="nav-item">
-          <span className="nav-icon">🛠️</span>
-          <span>Assigned to me</span>
+          <span className="nav-icon">🤝</span>
+          <span>Accepted Bids</span>
         </Link>
         <div className="nav-item" onClick={async () => { await fetch('/api/auth/logout', {method: 'POST'}); window.location.href='/login'; }} style={{ cursor: 'pointer' }}>
           <span className="nav-icon">🚪</span>

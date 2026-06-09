@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { initDb } from '@/lib/db';
+import { initDb, Job, Bid } from '@/lib/db';
 import jwt from 'jsonwebtoken';
 import { cookies } from 'next/headers';
 
@@ -17,17 +17,34 @@ export async function GET(req) {
     const user = await getUserFromRequest();
     if (!user || user.role !== 'worker') return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const db = await initDb();
+    await initDb();
     
     // Get jobs assigned to this worker, along with customer phone and the accepted bid price
-    const jobs = await db.all(`
-      SELECT jobs.*, users.name as customer_name, users.phone as customer_phone, bids.price as accepted_price
-      FROM jobs
-      JOIN users ON jobs.customer_id = users.id
-      JOIN bids ON bids.job_id = jobs.id AND bids.worker_id = ? AND bids.status = 'accepted'
-      WHERE jobs.assigned_worker_id = ?
-      ORDER BY jobs.created_at DESC
-    `, [user.userId, user.userId]);
+    const activeJobsData = await Job.find({ assigned_worker_id: user.userId })
+      .populate('customer_id', 'name phone')
+      .sort({ created_at: -1 })
+      .lean();
+      
+    // Fetch the accepted bid for each job to get the accepted_price
+    const jobs = [];
+    for (const j of activeJobsData) {
+      const acceptedBid = await Bid.findOne({ job_id: j._id, worker_id: user.userId, status: 'accepted' }).lean();
+      
+      jobs.push({
+        id: j._id.toString(),
+        category: j.category,
+        details: j.details,
+        location_name: j.location_name,
+        lat: j.lat,
+        lng: j.lng,
+        status: j.status,
+        created_at: j.created_at,
+        completion_image: j.completion_image,
+        customer_name: j.customer_id?.name || 'Unknown',
+        customer_phone: j.customer_id?.phone || '',
+        accepted_price: acceptedBid ? acceptedBid.price : 0
+      });
+    }
 
     return NextResponse.json({ jobs });
   } catch (error) {

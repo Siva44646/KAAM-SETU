@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { initDb } from '@/lib/db';
+import { initDb, Bid, Job } from '@/lib/db';
 import jwt from 'jsonwebtoken';
 import { cookies } from 'next/headers';
 
@@ -17,25 +17,20 @@ export async function POST(req, { params }) {
     const user = await getUserFromRequest();
     if (!user || user.role !== 'customer') return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const bidId = params.id;
-    const db = await initDb();
+    const { id: bidId } = await params;
+    await initDb();
     
     // Verify the bid belongs to a job owned by this customer
-    const bid = await db.get(`
-      SELECT bids.id, bids.worker_id, jobs.id as job_id, jobs.customer_id 
-      FROM bids JOIN jobs ON bids.job_id = jobs.id 
-      WHERE bids.id = ?`, [bidId]);
+    const bid = await Bid.findById(bidId).populate('job_id');
       
-    if (!bid || bid.customer_id !== user.userId) {
+    if (!bid || !bid.job_id || String(bid.job_id.customer_id) !== user.userId) {
       return NextResponse.json({ error: 'Bid not found or unauthorized' }, { status: 404 });
     }
 
     // Accept this bid, reject all others for this job, and update job status
-    await db.run("BEGIN TRANSACTION");
-    await db.run("UPDATE bids SET status = 'rejected' WHERE job_id = ?", [bid.job_id]);
-    await db.run("UPDATE bids SET status = 'accepted' WHERE id = ?", [bidId]);
-    await db.run("UPDATE jobs SET status = 'assigned', assigned_worker_id = ? WHERE id = ?", [bid.worker_id, bid.job_id]);
-    await db.run("COMMIT");
+    await Bid.updateMany({ job_id: bid.job_id._id }, { status: 'rejected' });
+    await Bid.findByIdAndUpdate(bidId, { status: 'accepted' });
+    await Job.findByIdAndUpdate(bid.job_id._id, { status: 'assigned', assigned_worker_id: bid.worker_id });
 
     return NextResponse.json({ success: true });
   } catch (error) {

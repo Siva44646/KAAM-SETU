@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { initDb } from '@/lib/db';
+import { initDb, Job, Bid, User } from '@/lib/db';
 import jwt from 'jsonwebtoken';
 import { cookies } from 'next/headers';
 
@@ -17,32 +17,44 @@ export async function GET(req) {
     const user = await getUserFromRequest();
     if (!user || user.role !== 'worker') return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const db = await initDb();
+    await initDb();
     
     // Check if worker is currently busy (has an assigned job that is not completed)
-    const activeJob = await db.get(`
-      SELECT id FROM jobs WHERE assigned_worker_id = ? AND status = 'assigned'
-    `, [user.userId]);
+    const activeJob = await Job.findOne({ assigned_worker_id: user.userId, status: 'assigned' });
 
     if (activeJob) {
       return NextResponse.json({ isBusy: true, jobs: [], myBids: [] });
     }
 
     // Get the worker's category from the database
-    const worker = await db.get('SELECT category FROM users WHERE id = ?', [user.userId]);
-    const workerCategory = worker ? worker.category : null;
+    const workerDoc = await User.findById(user.userId).select('category');
+    const workerCategory = workerDoc ? workerDoc.category : null;
 
     // Get all open jobs that match the worker's category
-    const jobs = await db.all(`
-      SELECT jobs.id, jobs.category, jobs.details, jobs.location_name, jobs.lat, jobs.lng, jobs.status, jobs.created_at, users.name as customer_name
-      FROM jobs
-      JOIN users ON jobs.customer_id = users.id
-      WHERE jobs.status = 'open' AND jobs.category = ?
-      ORDER BY jobs.created_at DESC
-    `, [workerCategory]);
-    
+    const jobsData = await Job.find({ status: 'open', category: workerCategory })
+      .populate('customer_id', 'name')
+      .sort({ created_at: -1 })
+      .lean();
+      
+    const jobs = jobsData.map(j => ({
+      id: j._id.toString(),
+      category: j.category,
+      details: j.details,
+      location_name: j.location_name,
+      lat: j.lat,
+      lng: j.lng,
+      status: j.status,
+      created_at: j.created_at,
+      customer_name: j.customer_id?.name || 'Unknown'
+    }));
+
     // Get my active bids
-    const myBids = await db.all(`SELECT job_id, price, status FROM bids WHERE worker_id = ?`, [user.userId]);
+    const myBidsData = await Bid.find({ worker_id: user.userId }).lean();
+    const myBids = myBidsData.map(b => ({
+      job_id: b.job_id.toString(),
+      price: b.price,
+      status: b.status
+    }));
 
     return NextResponse.json({ jobs, myBids });
   } catch (error) {

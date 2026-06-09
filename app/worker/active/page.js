@@ -65,8 +65,8 @@ export default function WorkerActiveJobs() {
   return (
     <div style={{ paddingBottom: '100px' }}>
       <div style={{ padding: '20px', backgroundColor: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
-        <h2 style={{ margin: 0, fontSize: '1.5rem', color: 'var(--primary)' }}>Assigned to me</h2>
-        <p style={{ margin: 0, opacity: 0.9, fontSize: '0.9rem' }}>Jobs you have won or completed.</p>
+        <h2 style={{ margin: 0, fontSize: '1.5rem', color: 'var(--primary)' }}>Accepted Bids</h2>
+        <p style={{ margin: 0, opacity: 0.9, fontSize: '0.9rem' }}>Your winning bids and active jobs.</p>
       </div>
 
       <div className="container animate-fade-in" style={{ padding: '20px' }}>
@@ -117,8 +117,8 @@ export default function WorkerActiveJobs() {
           <span>Radar</span>
         </Link>
         <Link href="/worker/active" className="nav-item active">
-          <span className="nav-icon">🛠️</span>
-          <span>Assigned to me</span>
+          <span className="nav-icon">🤝</span>
+          <span>Accepted Bids</span>
         </Link>
         <div className="nav-item" onClick={async () => { await fetch('/api/auth/logout', {method: 'POST'}); window.location.href='/login'; }} style={{ cursor: 'pointer' }}>
           <span className="nav-icon">🚪</span>

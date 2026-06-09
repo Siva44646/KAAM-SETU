@@ -6,6 +6,8 @@ import Link from 'next/link';
 export default function CustomerJobs() {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [actionError, setActionError] = useState('');
+  const [actionSuccess, setActionSuccess] = useState('');
 
   useEffect(() => {
     fetchJobs();
@@ -24,17 +26,19 @@ export default function CustomerJobs() {
   };
 
   const acceptBid = async (bidId) => {
-    if (!confirm("Are you sure you want to accept this worker's bid?")) return;
+    setActionError('');
+    setActionSuccess('');
     try {
       const res = await fetch(`/api/customer/bids/${bidId}/accept`, { method: 'POST' });
       if (res.ok) {
-        alert("Bid accepted! The worker will contact you shortly.");
+        setActionSuccess("Bid accepted! The worker will contact you shortly.");
         fetchJobs();
       } else {
-        alert("Failed to accept bid.");
+        const data = await res.json().catch(() => ({}));
+        setActionError(data.error || "Failed to accept bid.");
       }
     } catch (err) {
-      alert(err.message);
+      setActionError(err.message || "An error occurred");
     }
   };
 
@@ -46,6 +50,17 @@ export default function CustomerJobs() {
       </div>
 
       <div className="container animate-fade-in" style={{ padding: '20px' }}>
+        {actionError && (
+          <div style={{ backgroundColor: 'rgba(239, 68, 68, 0.1)', border: '1px solid var(--danger)', color: 'var(--danger)', padding: '12px', borderRadius: '8px', marginBottom: '16px', fontWeight: 'bold' }}>
+            ⚠️ {actionError}
+          </div>
+        )}
+        {actionSuccess && (
+          <div style={{ backgroundColor: 'rgba(16, 185, 129, 0.1)', border: '1px solid var(--success)', color: 'var(--success)', padding: '12px', borderRadius: '8px', marginBottom: '16px', fontWeight: 'bold' }}>
+            ✅ {actionSuccess}
+          </div>
+        )}
+
         {loading ? (
           <p className="text-center">Loading jobs...</p>
         ) : jobs.length === 0 ? (

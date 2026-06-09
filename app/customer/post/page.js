@@ -21,13 +21,36 @@ export default function PostJob() {
   const [position, setPosition] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
 
   const getGPS = () => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         pos => setPosition({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-        err => alert("Could not fetch location. Please ensure location services are enabled.")
+        err => setError("Could not fetch location. Please ensure location services are enabled.")
       );
+    }
+  };
+
+  const searchLocation = async () => {
+    if (!searchQuery) return;
+    setIsSearching(true);
+    setError('');
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchQuery)}`);
+      const data = await res.json();
+      if (data && data.length > 0) {
+        const { lat, lon, display_name } = data[0];
+        setPosition({ lat: parseFloat(lat), lng: parseFloat(lon) });
+        setFormData({ ...formData, location_name: display_name });
+      } else {
+        setError("Location not found. Try a broader search.");
+      }
+    } catch (e) {
+      setError("Search failed. Check your internet connection.");
+    } finally {
+      setIsSearching(false);
     }
   };
 
@@ -106,7 +129,30 @@ export default function PostJob() {
               <label className="form-label" style={{ margin: 0 }}>Your Location</label>
               <button type="button" className="btn btn-outline" onClick={getGPS} style={{ padding: '4px 8px', fontSize: '0.8rem' }}>📍 Use GPS</button>
             </div>
-            <p className="text-muted" style={{ fontSize: '0.8rem', marginBottom: '10px' }}>Click or drag to drop a pin where the worker needs to go.</p>
+
+            {/* Map Search Feature */}
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
+              <input 
+                type="text" 
+                className="form-input" 
+                placeholder="Search city or area..." 
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); searchLocation(); } }}
+                style={{ flex: 1, padding: '8px', fontSize: '0.9rem' }}
+              />
+              <button 
+                type="button" 
+                className="btn btn-primary" 
+                onClick={searchLocation} 
+                disabled={isSearching}
+                style={{ padding: '8px 12px', fontSize: '0.9rem' }}
+              >
+                {isSearching ? '...' : '🔍 Search'}
+              </button>
+            </div>
+
+            <p className="text-muted" style={{ fontSize: '0.8rem', marginBottom: '10px' }}>Search above, click "Use GPS", or click/drag the pin on the map below.</p>
             <LocationPickerMap position={position} setPosition={setPosition} />
             
             <label className="form-label" style={{ marginTop: '16px' }}>Location Name / Address</label>

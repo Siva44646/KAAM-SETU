@@ -8,15 +8,20 @@ const JWT_SECRET = process.env.JWT_SECRET || 'super-secret-key-for-kaamsetu';
 
 export async function POST(req) {
   try {
-    const { email, password } = await req.json();
+    // Allow identifier to be email, username, or phone
+    const { email, identifier: rawIdentifier, password } = await req.json();
+    const identifier = rawIdentifier || email;
 
-    if (!email || !password) {
+    if (!identifier || !password) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
     await initDb();
     
-    const user = await User.findOne({ email });
+    // Find user by email, username, or phone
+    const user = await User.findOne({ 
+      $or: [{ email: identifier }, { username: identifier }, { phone: identifier }] 
+    });
     if (!user) {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }

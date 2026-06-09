@@ -8,18 +8,19 @@ const JWT_SECRET = process.env.JWT_SECRET || 'super-secret-key-for-kaamsetu';
 
 export async function POST(req) {
   try {
-    const { name, email, password, phone, role, category } = await req.json();
+    const { name, email, username, password, phone, role, category } = await req.json();
 
-    if (!name || !email || !password || !phone) {
+    if (!name || !email || !username || !password || !phone) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
     await initDb();
     
     // Check if user already exists
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ $or: [{ email }, { username }] });
     if (existingUser) {
-      return NextResponse.json({ error: 'User already exists' }, { status: 400 });
+      const field = existingUser.email === email ? 'Email' : 'Username';
+      return NextResponse.json({ error: `${field} is already in use` }, { status: 400 });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -27,7 +28,7 @@ export async function POST(req) {
     const userCategory = userRole === 'worker' ? category : null;
 
     const result = await User.create({
-      name, email, password_hash: hashedPassword, phone, role: userRole, category: userCategory
+      name, email, username, password_hash: hashedPassword, phone, role: userRole, category: userCategory
     });
 
     const token = jwt.sign({ userId: result._id.toString(), role: userRole, category: userCategory }, JWT_SECRET, { expiresIn: '7d' });

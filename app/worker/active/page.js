@@ -118,7 +118,9 @@ export default function WorkerActiveJobs() {
         </Link>
         <Link href="/worker/active" className="nav-item active">
           <span className="nav-icon">🤝</span>
-          <span>Accepted Bids</span>
+        </Link>
+        <Link href="/profile" className="nav-item">
+          <span className="nav-icon">👤</span>
         </Link>
         <div className="nav-item" onClick={async () => { await fetch('/api/auth/logout', {method: 'POST'}); window.location.href='/login'; }} style={{ cursor: 'pointer' }}>
           <span className="nav-icon">🚪</span>

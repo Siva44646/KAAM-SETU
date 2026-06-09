@@ -182,6 +182,10 @@ export default function PostJob() {
           <span className="nav-icon">📋</span>
           <span>Posted Jobs</span>
         </Link>
+        <Link href="/profile" className="nav-item">
+          <span className="nav-icon">👤</span>
+          <span>Profile</span>
+        </Link>
         <div className="nav-item" onClick={async () => { await fetch('/api/auth/logout', {method: 'POST'}); router.push('/login'); }} style={{ cursor: 'pointer' }}>
           <span className="nav-icon">🚪</span>
           <span>Logout</span>

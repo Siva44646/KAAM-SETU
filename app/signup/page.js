@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation';
 
 export default function Signup() {
   const router = useRouter();
-  const [formData, setFormData] = useState({ name: '', email: '', password: '', phone: '', role: 'customer', category: 'plumber' });
+  const [formData, setFormData] = useState({ name: '', username: '', email: '', password: '', phone: '', role: 'customer', category: 'plumber' });
   const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -42,6 +43,11 @@ export default function Signup() {
           </div>
 
           <div className="form-group">
+            <label className="form-label">Username</label>
+            <input type="text" className="form-input" required value={formData.username} onChange={e => setFormData({...formData, username: e.target.value.toLowerCase().replace(/\s+/g, '')})} placeholder="johndoe123" />
+          </div>
+
+          <div className="form-group">
             <label className="form-label">Email</label>
             <input type="email" className="form-input" required value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} placeholder="john@example.com" />
           </div>
@@ -53,7 +59,25 @@ export default function Signup() {
 
           <div className="form-group">
             <label className="form-label">Password</label>
-            <input type="password" className="form-input" required value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} placeholder="••••••••" />
+            <div style={{ position: 'relative' }}>
+              <input 
+                type={showPassword ? "text" : "password"} 
+                className="form-input" 
+                required 
+                minLength="6"
+                value={formData.password} 
+                onChange={e => setFormData({...formData, password: e.target.value})} 
+                placeholder="••••••••" 
+                style={{ paddingRight: '40px' }}
+              />
+              <button 
+                type="button" 
+                onClick={() => setShowPassword(!showPassword)}
+                style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)' }}
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
           </div>
 
           <div className="form-group">
